@@ -1,0 +1,28 @@
+name: Firmware Booter
+
+on:
+  push:
+    paths: ['firmware-booter/**', '.github/workflows/firmware-booter.yml']
+  pull_request:
+    paths: ['firmware-booter/**', '.github/workflows/firmware-booter.yml']
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: firmware-booter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - name: Install QEMU for the real-emulator integration tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-system-arm seabios ipxe-qemu
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit + integration tests (pure JVM modules)
+        run: ./gradlew :analyzer:test :vmcore:test
+      - name: Lint and build the APK
+        run: ./gradlew :app:lintDebug :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: firmware-booter-debug-apk, path: firmware-booter/app/build/outputs/apk/debug/app-debug.apk }
