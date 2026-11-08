@@ -8,3 +8,4 @@ captures/
 .cxx/
 # QEMU engine binaries are supplied by the user, never committed
 app/src/main/jniLibs/
+__pycache__/
