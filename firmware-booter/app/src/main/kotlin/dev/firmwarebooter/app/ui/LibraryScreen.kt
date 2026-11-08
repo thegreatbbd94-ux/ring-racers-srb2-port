@@ -75,7 +75,7 @@ fun LibraryScreen(onImport: () -> Unit, onRun: (String) -> Unit, onSettings: (St
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("QEMU engine not installed", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text("You can import and analyse firmware, but VMs can't boot until QEMU binaries are added to the build. Open About & limits for how.", style = MaterialTheme.typography.bodyMedium)
+                        Text("This build has no QEMU binaries for this device, so VMs can't boot yet. You can still import and analyse firmware. Run scripts/fetch_qemu_engine.py and rebuild (About & limits has the details).", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }

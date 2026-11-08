@@ -57,7 +57,7 @@ object QemuCommandBuilder {
         a += listOf("-name", cfg.name.filter { !it.isISOControl() && it != ',' }.take(64).ifBlank { "vm" })
         a += listOf("-m", cfg.ramMb.toString(), "-smp", cfg.cpuCores.toString())
         a += listOf("-rtc", "base=utc", "-no-reboot", "-display", "none")
-        if (isX86) rt.dataDir?.let { a += listOf("-L", it.path) }
+        rt.dataDir?.let { a += listOf("-L", it.path) }
 
         // ---- machine / CPU ----
         val tcg = if (cfg.cpuCores > 1) "tcg,thread=multi" else "tcg"

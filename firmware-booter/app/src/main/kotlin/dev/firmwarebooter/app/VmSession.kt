@@ -111,6 +111,7 @@ class VmSession(
         } catch (e: IllegalArgumentException) { return fail("Invalid VM configuration: ${e.message}") }
         appendLog("$ " + argv.joinToString(" ") { if (it.contains(' ')) "'$it'" else it })
 
+        writeResolvConf(File(runtimeDir, "resolv.conf"))
         val pb = ProcessBuilder(argv).directory(runtimeDir).redirectErrorStream(true)
         pb.environment()["LD_LIBRARY_PATH"] = engine.libraryPath
         pb.environment()["TMPDIR"] = ctx.cacheDir.path
@@ -148,6 +149,15 @@ class VmSession(
     }
 
     @Volatile var vncPort: Int? = null; private set
+
+    /** QEMU's user-mode networking (libslirp) forwards guest DNS queries to the servers listed in ./resolv.conf. */
+    private fun writeResolvConf(f: File) {
+        val servers = runCatching {
+            val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+            cm.getLinkProperties(cm.activeNetwork)?.dnsServers?.filterIsInstance<java.net.Inet4Address>()?.mapNotNull { it.hostAddress }
+        }.getOrNull().orEmpty().ifEmpty { listOf("8.8.8.8", "1.1.1.1") }
+        f.writeText(servers.joinToString("\n") { "nameserver $it" } + "\n")
+    }
 
     private fun tailSerial(f: File, proc: Process) {
         var pos = 0L

@@ -107,7 +107,7 @@ class QemuCommandTest {
         assertTrue(a.contains("virtio-gpu-pci,xres=720,yres=1280")); assertEquals("none", after("-display"))
         assertEquals("127.0.0.1:1,password-secret=vncsec", after("-vnc")); assertTrue(a.contains("secret,id=vncsec,file=/data/vnc.pw"))
         assertEquals("stdio", after("-monitor")); assertEquals("file:/data/serial.log", after("-serial"))
-        assertFalse(a.contains("-L"), "ARM guests need no BIOS directory")
+        assertEquals("/data/share", after("-L"))
     }
 
     @Test fun arm32UsesVirtWithoutHighMem() {

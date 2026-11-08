@@ -1,49 +1,59 @@
-# Supplying the QEMU engine
+# The QEMU engine
 
-Firmware Booter launches QEMU as a child process. Android only allows an app to execute files that live in its
-**native library directory**, so the emulator executables are packaged as shared-library-named files:
+Firmware Booter launches QEMU as a child process. Android only lets an app execute files from its **native library
+directory**, so the emulator executables are packaged as `lib*.so` files under `app/src/main/jniLibs/<abi>/`.
 
-```
-app/src/main/jniLibs/arm64-v8a/libqemu-system-aarch64.so      # guests: ARM64 and ARM32
-app/src/main/jniLibs/arm64-v8a/libqemu-system-x86_64.so       # guests: x86_64 and x86 (slow on ARM phones)
-app/src/main/jniLibs/arm64-v8a/lib<dependency>.so             # glib, pixman, ... if they are not statically linked
-app/src/main/assets/qemu-share/                               # QEMU data files (BIOS, VGA ROMs, keymaps) → passed as -L
-```
-
-(`x86_64/` instead of `arm64-v8a/` when you develop on an x86_64 Android emulator.)
-`libqemu-system-arm.so` / `libqemu-system-i386.so` are optional: 32-bit guests fall back to the 64-bit emulators.
-
-## Requirements for the binaries
-
-* QEMU **8.0 or newer** (the command line uses `-accel tcg,thread=multi`, `virtio-vga,xres=…`, `-object secret` for VNC).
-* Built for Android API 26+, ABI = the folder name, with the **VNC server enabled** (`--enable-vnc`) and TCG. KVM is
-  not usable from an app. SDL/GTK/OpenGL/audio can all be disabled.
-* Everything it dlopens must be next to it in the same `jniLibs/<abi>/` folder (the app sets `LD_LIBRARY_PATH` to it).
-* `qemu-share/` needs at least `bios-256k.bin`, `vgabios-stdvga.bin`, `vgabios-virtio.bin`, `kvmvapic.bin`,
-  `linuxboot_dma.bin` for x86 guests (ARM `virt` guests need none).
-  Distros scatter these over several directories (`/usr/share/qemu`, `/usr/share/seabios`, `/usr/lib/ipxe/qemu`) —
-  merge them into one folder.
-
-## Installing
+## Getting it (one command)
 
 ```bash
-scripts/install-qemu-engine.sh arm64-v8a /path/to/qemu-system-aarch64 /path/to/qemu-system-x86_64 \
-        --libs /path/to/needed/shared/libs --share /path/to/merged/qemu-share
+python3 scripts/fetch_qemu_engine.py                  # arm64-v8a: qemu-system-aarch64 + qemu-system-x86_64
+python3 scripts/fetch_qemu_engine.py --abi x86_64     # for an x86_64 Android emulator instead
 ./gradlew :app:assembleDebug
 ```
 
-The script refuses binaries built for the wrong CPU, renames them to `lib*.so` and copies the data files.
-Check **About & limits → QEMU engine** in the app to see which guest architectures were found.
+The script downloads QEMU 11.x built for Android by the [Termux](https://termux.dev) project, verifies every package's
+SHA-256 against the repository index, works out the **exact** shared-library set the executables need by reading their ELF
+headers (69 libraries), and installs:
 
-## Building QEMU for Android
+| Output | Content |
+|---|---|
+| `app/src/main/jniLibs/<abi>/libqemu-system-aarch64.so`, `…-x86_64.so` | the emulators (ARM32 guests use the aarch64 one, x86 guests the x86_64 one) |
+| `app/src/main/jniLibs/<abi>/lib*.so` | dependency libraries (glib, pixman, slirp, gnutls, spice, …) |
+| `app/src/main/assets/qemu-libs-<abi>.map` | original → packaged names of libraries whose name is versioned |
+| `app/src/main/assets/qemu-share/` | BIOS, VGA ROMs, keymaps (passed to QEMU as `-L`) |
+| `app/src/main/assets/qemu-licenses.txt` | package list, versions, where the source is |
 
-This repository does not do that for you and the author has not produced a verified Android build of QEMU here.
-Typical routes: cross-compile with the Android NDK (clang, `--cross-prefix`, a meson cross file, static glib/pixman/zlib),
-or reuse the build recipes of projects that ship QEMU in Android apps (for example the UTM/Termux/Limbo ecosystem).
-Mind QEMU's GPL licence when you distribute an APK containing it (offer the corresponding source).
+### Why there is a name map
+
+The executables were linked against names like `libz.so.1`, but Android only extracts files called `lib*.so`. Those
+libraries are packaged as `libz_so_1.so`; at start-up the app recreates `libz.so.1 → …/libz_so_1.so` as symlinks in a private
+directory that is put on `LD_LIBRARY_PATH`. **The executables are not patched.**
+
+### The one patched string
+
+`libslirp` (QEMU's user-mode networking) reads the host's DNS servers from `/data/data/com.termux/files/usr/etc/resolv.conf`, a
+path that cannot exist for this app. The script replaces that string, same length, with `./resolv.conf`. QEMU runs with the VM's
+`runtime/` directory as its working directory, and `VmSession` writes the device's current DNS servers there before launch.
+
+## What has and hasn't been verified
+
+* Verified: all ELF files are for the right CPU (aarch64 = e_machine 183), every `DT_NEEDED` entry resolves to a bundled file, a
+  system library, or a mapped name; executables are PIE; load segments are 16 KB-aligned; the packages' hashes match.
+* **Not verified: running these binaries on Android.** The development machine could not execute arm64 Android code. If Boot
+  fails on your device the log screen shows QEMU's own error output.
+
+## Licences
+
+QEMU is GPL-2.0 and the libraries have their own (mostly LGPL/GPL/MIT/BSD) licences. If you distribute an APK containing
+them you must offer the corresponding source; `qemu-licenses.txt` lists the packages and the Termux build recipes
+(<https://github.com/termux/termux-packages>) that produce them.
+
+## Bringing your own build
+
+Any QEMU ≥ 8 built for Android with VNC and TCG works: `scripts/install-qemu-engine.sh <abi> <qemu-system-…>… [--libs dir] [--share dir]`
+(checks the CPU, renames to `lib*.so`, copies data files). Libraries with versioned names need the map file described above.
 
 ## Why `targetSdk` is 34
 
-Android 10+ blocks executing files from writable app storage, but allows executing the *native library directory*.
-Apps targeting API 35 and above lose even that for non-library executables. Keep `targetSdk` at 34 (or replace the
-child-process design with `dlopen`ing QEMU as a library) if you want this to keep working.
+Executing binaries out of the native-library directory is what this design depends on; Android restricts executing app-writable
+files from API 29 and keeps tightening around exec at newer target levels. Keep `targetSdk` at 34 unless you re-test Boot.

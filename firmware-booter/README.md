@@ -6,9 +6,13 @@ inside the app on an embedded QEMU, with the guest screen shown in the app.
 
 > **Read this first — honest limits**
 >
-> * **QEMU is not bundled.** This repository contains no QEMU binaries (GPL software that must be built for
->   Android separately). The app builds and runs without them; importing, analysing and the VM library work, but
->   *Boot* reports "engine not installed" until you add binaries — see [`qemu-engine/README.md`](qemu-engine/README.md).
+> * **QEMU is bundled at build time, not committed.** `scripts/fetch_qemu_engine.py` downloads QEMU 11 for Android
+>   (the Termux project's builds, SHA-256-verified) and installs it into the app (≈ 91 MB of libraries, 46 MB APK).
+>   The binaries are git-ignored. Without them the app still imports/analyses firmware but *Boot* says "engine not
+>   installed". See [`qemu-engine/README.md`](qemu-engine/README.md).
+> * **The bundled QEMU has been checked statically, not executed.** All 71 ELF files are aarch64, every dependency
+>   resolves, the executables are PIE and 16 KB-aligned — but nothing here could run an arm64 Android binary, so
+>   booting on a real phone is untested. The command lines were verified against QEMU 8.2.2 on Linux, not 11.
 > * **Generic QEMU is not your phone.** Firmware built for one phone (Samsung/Xiaomi/Pixel/OnePlus, most
 >   LineageOS builds…) expects that phone's SoC, device tree and vendor drivers. It will usually panic, hang or
 >   bootloop on QEMU's virtual hardware. The analyzer still tells you everything it can about such files, and says
@@ -70,8 +74,10 @@ Requirements: JDK 17+ and the Android SDK (platform 35, build-tools 35.0.0) for 
 ./gradlew :app:lintDebug
 ```
 
-`targetSdk` is deliberately 34: from Android 15 (target 35) apps may not execute binaries from their native-library
-directory the way QEMU needs, so don't raise it without replacing that mechanism.
+`targetSdk` is deliberately 34: executing helper binaries from the native-library directory is the mechanism QEMU relies
+on, and Android keeps tightening what apps may execute at higher target levels. Treat raising it as a re-test of Boot.
+
+Get the QEMU engine first (needs `python3` and internet): `python3 scripts/fetch_qemu_engine.py`, then build.
 
 ## Verification (what was actually run)
 
@@ -85,7 +91,7 @@ directory the way QEMU needs, so don't raise it without replacing that mechanism
   screen is read through the app's VNC client with the password handshake; a second test starts all seven machine
   profiles (x86_64/x86 modern + legacy, ARM64, ARM32 via both emulators) and checks QEMU accepts every option.
 * APK builds, `lintDebug` has no errors.
-* **Not verified:** the Compose UI on a device; QEMU cross-compiled for Android; booting any real Android firmware.
+* **Not verified:** the Compose UI on a device; the bundled Android QEMU actually running on a phone; guest DNS through the patched `libslirp`; booting any real Android firmware.
 
 ## Extending
 

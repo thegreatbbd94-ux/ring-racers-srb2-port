@@ -45,8 +45,8 @@ fun AboutScreen(onBack: () -> Unit) {
             }
             SectionCard("QEMU engine") {
                 val ok = engine.supportedArchs()
-                Text(if (ok.isEmpty()) "Installed: none. This build contains no QEMU binaries, so VMs cannot be booted yet." else "Installed for: ${ok.joinToString { it.displayName }}")
-                Text("Why: QEMU is GPL software that has to be built for Android separately; this repository doesn't include prebuilt binaries. Build QEMU 8+ for Android (arm64-v8a and/or x86_64), name the executables libqemu-system-aarch64.so and libqemu-system-x86_64.so, put them in app/src/main/jniLibs/<abi>/ (with any shared libraries they need), put QEMU's BIOS/ROM files in app/src/main/assets/qemu-share/, and rebuild. Details: qemu-engine/README.md in the repository.")
+                Text(if (ok.isEmpty()) "Installed: none. This build contains no QEMU binaries, so VMs cannot be booted. Run scripts/fetch_qemu_engine.py and rebuild (see qemu-engine/README.md)." else "Installed for: ${ok.joinToString { it.displayName }}")
+                Text("This build bundles QEMU 11 for Android as published by the Termux project (unmodified, apart from one DNS-config path inside libslirp). It runs as a separate process from the app's native-library folder; ARM32 guests use the 64-bit ARM emulator and x86 guests the x86-64 emulator. Licences and source locations: assets/qemu-licenses.txt.")
                 Text("The display is QEMU's built-in VNC server on 127.0.0.1 with a random password per boot; the app embeds a VNC client to show the screen.")
             }
             SectionCard("Privacy") { Text("Nothing leaves the device. The INTERNET permission exists only for the guest's optional NAT networking.") }

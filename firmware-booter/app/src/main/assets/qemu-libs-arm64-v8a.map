@@ -1,0 +1,17 @@
+libbz2.so.1.0	libbz2_so_1.0.so
+libcrypto.so.3	libcrypto_so_3.so
+libdw.so.1	libdw_so_1.so
+libelf.so.1	libelf_so_1.so
+libgio-2.0.so.0	libgio-2.0_so_0.so
+libglib-2.0.so.0	libglib-2.0_so_0.so
+libgmodule-2.0.so.0	libgmodule-2.0_so_0.so
+libgobject-2.0.so.0	libgobject-2.0_so_0.so
+libhogweed.so.6	libhogweed_so_6.so
+libjack.so.0	libjack_so_0.so
+libjpeg.so.8	libjpeg_so_8.so
+liblzma.so.5	liblzma_so_5.so
+libncursesw.so.6	libncursesw_so_6.so
+libnettle.so.8	libnettle_so_8.so
+libssl.so.3	libssl_so_3.so
+libz.so.1	libz_so_1.so
+libzstd.so.1	libzstd_so_1.so
