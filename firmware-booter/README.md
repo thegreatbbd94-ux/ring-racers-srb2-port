@@ -39,8 +39,8 @@ inside the app on an embedded QEMU, with the guest screen shown in the app.
 ## Layout
 
 ```
-analyzer/   pure Kotlin/JVM — the firmware analyzer (no Android APIs). 70+ unit tests.
-vmcore/     pure Kotlin/JVM — VM model & policy, QEMU command line, image preparation
+analyzer/   pure Kotlin/JVM — the firmware analyzer (no Android APIs). 70 tests.
+vmcore/     pure Kotlin/JVM (47 tests) — VM model & policy, QEMU command line, image preparation
             (lz4/sparse/super/payload.bin/sdat), VNC client, library. Tests incl. real-QEMU integration.
 app/        Android app: Compose UI, VmSession (process management), foreground service, SAF import.
 qemu-engine/  how to supply the QEMU binaries.   scripts/  install helper.
