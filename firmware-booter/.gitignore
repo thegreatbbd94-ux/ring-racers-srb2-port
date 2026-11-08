@@ -1,0 +1,10 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+# QEMU engine binaries are supplied by the user, never committed
+app/src/main/jniLibs/
