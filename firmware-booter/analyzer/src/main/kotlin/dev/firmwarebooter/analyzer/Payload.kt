@@ -167,3 +167,76 @@ object PayloadParser {
         return PayloadPartition(name, size, hasOld, ops)
     }
 }
+
+/** One install operation of a payload partition (only what extraction needs). */
+data class PayloadOp(val type: Int, val dataOffset: Long, val dataLength: Long, val dstExtents: List<Pair<Long, Long>>) {
+    companion object {
+        const val REPLACE = 0
+        const val REPLACE_BZ = 1
+        const val ZERO = 6
+        const val DISCARD = 7
+        const val REPLACE_XZ = 8
+        const val REPLACE_ZSTD = 14
+    }
+}
+
+data class PayloadPartitionOps(val name: String, val sizeBytes: Long, val ops: List<PayloadOp>)
+
+/** Header + all operations. [dataStart] is where operation `data_offset`s are relative to. */
+data class PayloadDetail(val info: PayloadInfo, val dataStart: Long, val blockSize: Long, val partitions: List<PayloadPartitionOps>)
+
+fun PayloadParser.parseDetailed(input: InputStream): PayloadDetail {
+    val head = input.readUpTo(24)
+    if (head.size < 24 || !head.startsWith(ascii(PayloadParser.MAGIC))) throw IOException("Missing CrAU magic")
+    val manifestSize = head.be64(12)
+    val sigSize = head.be32(20)
+    if (head.be64(4) != 2L) throw IOException("Unsupported payload version")
+    if (manifestSize <= 0 || manifestSize > PayloadParser.MAX_MANIFEST) throw IOException("Implausible manifest size")
+    val m = ByteArray(manifestSize.toInt()); input.readFully(m)
+    val info = parseManifest(2, manifestSize, m)
+    val r = ProtoReader(m)
+    val parts = ArrayList<PayloadPartitionOps>()
+    while (r.hasMore()) {
+        val (f, w) = r.readTag()
+        if (f == 13 && w == 2) {
+            val (s, l) = r.readBytesField()
+            val pr = r.sub(s, l)
+            var name = ""; var size = 0L
+            val ops = ArrayList<PayloadOp>()
+            while (pr.hasMore()) {
+                val (pf, pw) = pr.readTag()
+                when {
+                    pf == 1 && pw == 2 -> name = pr.readString()
+                    pf == 7 && pw == 2 -> {
+                        val (ps, pl) = pr.readBytesField(); val ir = pr.sub(ps, pl)
+                        while (ir.hasMore()) { val (i1, i2) = ir.readTag(); if (i1 == 1 && i2 == 0) size = ir.readVarint() else ir.skip(i2) }
+                    }
+                    pf == 8 && pw == 2 -> {
+                        val (os, ol) = pr.readBytesField(); val or = pr.sub(os, ol)
+                        var type = 0; var off = 0L; var len = 0L
+                        val dst = ArrayList<Pair<Long, Long>>()
+                        while (or.hasMore()) {
+                            val (of, ow) = or.readTag()
+                            when {
+                                of == 1 && ow == 0 -> type = or.readVarint().toInt()
+                                of == 2 && ow == 0 -> off = or.readVarint()
+                                of == 3 && ow == 0 -> len = or.readVarint()
+                                of == 6 && ow == 2 -> {
+                                    val (es, el) = or.readBytesField(); val er = or.sub(es, el)
+                                    var start = 0L; var num = 0L
+                                    while (er.hasMore()) { val (e1, e2) = er.readTag(); when { e1 == 1 && e2 == 0 -> start = er.readVarint(); e1 == 2 && e2 == 0 -> num = er.readVarint(); else -> er.skip(e2) } }
+                                    dst.add(start to num)
+                                }
+                                else -> or.skip(ow)
+                            }
+                        }
+                        ops.add(PayloadOp(type, off, len, dst))
+                    }
+                    else -> pr.skip(pw)
+                }
+            }
+            parts.add(PayloadPartitionOps(name, size, ops))
+        } else r.skip(w)
+    }
+    return PayloadDetail(info, 24 + manifestSize + sigSize, info.blockSize, parts)
+}

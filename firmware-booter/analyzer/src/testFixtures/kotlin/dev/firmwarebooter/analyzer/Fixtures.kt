@@ -178,6 +178,27 @@ object Fx {
         return b("CrAU") + be64(2) + be64(manifest.size.toLong()) + be32(0) + manifest + ByteArray(256)
     }
 
+    /** payload.bin whose partitions contain real operations: each op = (type, data, dstStartBlock, dstBlocks). */
+    class TestOp(val type: Int, val data: ByteArray, val dstStart: Long, val dstBlocks: Long)
+    fun payloadWithOps(partitions: List<Pair<String, List<TestOp>>>, sizes: Map<String, Long>): ByteArray {
+        val blob = ByteArrayOutputStream()
+        val m = ByteArrayOutputStream()
+        m.write(tagV(3, 4096)); m.write(tagV(12, 0))
+        for ((name, ops) in partitions) {
+            val pu = ByteArrayOutputStream()
+            pu.write(tagL(1, b(name)))
+            pu.write(tagL(7, tagV(1, sizes.getValue(name))))
+            for (op in ops) {
+                val off = blob.size().toLong(); blob.write(op.data)
+                val ext = tagV(1, op.dstStart) + tagV(2, op.dstBlocks)
+                pu.write(tagL(8, tagV(1, op.type.toLong()) + tagV(2, off) + tagV(3, op.data.size.toLong()) + tagL(6, ext)))
+            }
+            m.write(tagL(13, pu.toByteArray()))
+        }
+        val manifest = m.toByteArray()
+        return b("CrAU") + be64(2) + be64(manifest.size.toLong()) + be32(0) + manifest + blob.toByteArray()
+    }
+
     // ---- LP "super" ----
     fun lpSuper(parts: List<Pair<String, ByteArray>>): ByteArray {
         // geometry @4096, metadata @12288 (4096 + 2*4096), data from 1 MiB

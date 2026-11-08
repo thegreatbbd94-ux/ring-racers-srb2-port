@@ -75,3 +75,7 @@ public fun humanSize(bytes: Long): String {
     while (v >= 1024 && i < units.size - 1) { v /= 1024; i++ }
     return String.format(java.util.Locale.ROOT, "%.1f %s", v, units[i])
 }
+
+/** Public aliases for helpers other modules need. */
+fun java.io.InputStream.readUpToPublic(len: Int): ByteArray = readUpTo(len)
+fun alignUpPublic(v: Long, align: Long): Long = alignUp(v, align)

@@ -219,6 +219,19 @@ class PayloadTest {
         assertTrue(PayloadParser.parse(ByteArrayInputStream(Fx.payloadBin(listOf(Triple("system", 10L, false)), deltaOps = true))).isIncremental)
     }
 
+    @Test fun detailedParseExposesOperations() {
+        val bin = Fx.payloadWithOps(
+            listOf("system" to listOf(Fx.TestOp(PayloadOp.REPLACE, ByteArray(4096) { 1 }, 0, 1), Fx.TestOp(PayloadOp.ZERO, ByteArray(0), 1, 3))),
+            mapOf("system" to 16384L),
+        )
+        val d = PayloadParser.parseDetailed(ByteArrayInputStream(bin))
+        assertEquals(1, d.partitions.size); assertEquals(16384L, d.partitions[0].sizeBytes)
+        val ops = d.partitions[0].ops
+        assertEquals(listOf(PayloadOp.REPLACE, PayloadOp.ZERO), ops.map { it.type })
+        assertEquals(listOf(0L to 1L), ops[0].dstExtents); assertEquals(listOf(1L to 3L), ops[1].dstExtents)
+        assertContentEquals(ByteArray(4096) { 1 }, bin.copyOfRange((d.dataStart + ops[0].dataOffset).toInt(), (d.dataStart + ops[0].dataOffset + ops[0].dataLength).toInt()))
+    }
+
     @Test fun rejectsGarbage() {
         assertFailsWith<IOException> { PayloadParser.parse(ByteArrayInputStream(ByteArray(100))) }
         assertFailsWith<IOException> { PayloadParser.parse(ByteArrayInputStream(Fx.b("CrAU") + Fx.be64(2) + Fx.be64(1L shl 40) + Fx.be32(0))) }

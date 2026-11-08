@@ -1,6 +1,7 @@
 plugins {
     id("org.jetbrains.kotlin.jvm")
     id("org.jetbrains.kotlin.plugin.serialization")
+    `java-test-fixtures`
 }
 
 // Pure Kotlin/JVM module: no Android APIs, so everything here is unit-testable on a laptop/CI.

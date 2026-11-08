@@ -15,7 +15,12 @@ kotlin {
 dependencies {
     api(project(":analyzer"))
     api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    // Pure-Java decoders used to unpack OTA payloads (works on Android as well)
+    implementation("org.tukaani:xz:1.10")
+    implementation("org.itadaki:bzip2:0.9.1")
+    implementation("org.brotli:dec:0.1.2")
     testImplementation(kotlin("test"))
+    testImplementation(testFixtures(project(":analyzer")))
     testImplementation(platform("org.junit:junit-bom:5.11.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
